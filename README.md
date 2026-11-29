@@ -421,6 +421,37 @@ checked by hand). Without it `cleanbench` falls back to location matches,
 which counted 34/35 here and overstate recall. Contests published after the
 cutoff are still the real test.
 
+## Post-cutoff run: Tare (Sherlock, July 2026)
+
+A first run on a contest from after the review model's training cutoff
+(June 2026), so the model cannot have memorized its findings. The code is the
+public contest repo `sherlock-audit/2026-07-tare` at `abdf2a8` (32 files in
+scope, about 3,300 nSLOC). The judged results are not public, so the team's
+post-contest `fix-review` branch (Aug 2026) is the only partial answer key. It
+was read only after the proof step.
+
+| | |
+|---|---|
+| Functions reviewed (blind, 5 agents) | 228 |
+| Candidates | 7 (1 Medium, 6 Low) |
+| Confirmed by a Foundry test (passes on the code, fails with the fix), re-run in a clean checkout | 5 |
+| Rejected by the proof step | 2 (c03, c04: the 2-arg `deposit`/`mint` revert is specified in `specs/vault.md`) |
+
+- **c00, Medium: misc fees withdrawable before the borrower pays them.**
+  `chargeMiscFee` makes the full fee payable to the servicer at once, and
+  `servicerWithdraw` pays it from cash owed to the originator or investor,
+  whose withdrawals then revert. The team fixed the same root cause after the
+  contest: fees now sit in `ACC_UNALLOCATED_BORROWER_MISC_FEE_PAYABLE` until the
+  waterfall collects them. Write-up:
+  [`benchmarks/samples/tare-c00-misc-fee-before-collection.md`](benchmarks/samples/tare-c00-misc-fee-before-collection.md).
+- **Four Lows (c01, c02, c05, c06).** The `fix-review` branch does not touch
+  them. Details are withheld until they have been reported privately to the
+  team.
+
+Cost: about 1.1M tokens of Claude plan usage (review about 0.85M, proofs about
+0.28M). One interruption by the 5-hour usage limit, which the agents resumed
+from.
+
 ## Adding a contest
 
 1. Copy `contests/c4-2024-03-pooltogether.yaml`. Set `repo`, the full 40-char

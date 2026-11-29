@@ -1,0 +1,246 @@
+# Sherlock -- Tare (July 2026). Post-cutoff contest used for the sample report.
+# Scope copied from the contest README "Audit scope" list (32 files); commit = main @ the contest.
+# The judged results are not public; the fix-review branch (Aug 2026) is used only AFTER review, for comparison.
+id: sherlock-2026-07-tare
+platform: sherlock
+url: https://audits.sherlock.xyz/contests (Tare, July 2026)
+repo: https://github.com/sherlock-audit/2026-07-tare.git
+commit: abdf2a8e0ce8503e81c5b17430e00521e81a8a14
+solc: 0.8.33
+scope:
+  project_dir: tare-io__tare-contracts
+  files:
+  - tare-io__tare-contracts/contracts/interfaces/Accounts.sol
+  - tare-io__tare-contracts/contracts/interfaces/IERC1404.sol
+  - tare-io__tare-contracts/contracts/interfaces/ILoansExchange.sol
+  - tare-io__tare-contracts/contracts/interfaces/ILoansNFT.sol
+  - tare-io__tare-contracts/contracts/interfaces/ILoans.sol
+  - tare-io__tare-contracts/contracts/interfaces/INavCalculator.sol
+  - tare-io__tare-contracts/contracts/interfaces/IPortfolioVault.sol
+  - tare-io__tare-contracts/contracts/interfaces/ISmartAccountFactory.sol
+  - tare-io__tare-contracts/contracts/interfaces/ITrustedCalls.sol
+  - tare-io__tare-contracts/contracts/interfaces/ITrustedSpender.sol
+  - tare-io__tare-contracts/contracts/interfaces/IVaultShareToken.sol
+  - tare-io__tare-contracts/contracts/interfaces/LedgerEntries.sol
+  - tare-io__tare-contracts/contracts/LoansExchange.sol
+  - tare-io__tare-contracts/contracts/LoansLedger.sol
+  - tare-io__tare-contracts/contracts/LoansNFT.sol
+  - tare-io__tare-contracts/contracts/Loans.sol
+  - tare-io__tare-contracts/contracts/misc/GuardianAccessControl.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/IERC7540.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/IERC7575.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/IGuardianAccessControl.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/ILoansAuth.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/IModuleManager.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/IRescuable.sol
+  - tare-io__tare-contracts/contracts/misc/interfaces/ISafe.sol
+  - tare-io__tare-contracts/contracts/misc/LoansAuth.sol
+  - tare-io__tare-contracts/contracts/misc/Rescuable.sol
+  - tare-io__tare-contracts/contracts/NavCalculator.sol
+  - tare-io__tare-contracts/contracts/PortfolioVault.sol
+  - tare-io__tare-contracts/contracts/SmartAccountFactory.sol
+  - tare-io__tare-contracts/contracts/TrustedCalls.sol
+  - tare-io__tare-contracts/contracts/TrustedSpender.sol
+  - tare-io__tare-contracts/contracts/VaultShareToken.sol
+known_issues: []
+out_of_scope:
+- Anything only reachable by a trusted role (see notes), unless it harms other loans/users
+- Gas/DoS from oversized arrays supplied by trusted roles
+notes: 'Tare: on-chain loan servicing and an ERC-7540 portfolio vault for private credit on Avalanche C-Chain. Loans
+  are ERC-721 NFTs (LoansNFT); Loans + LoansLedger keep per-loan ledgers; PortfolioVault (async ERC-7540) values
+  its loan portfolio via NavCalculator; LoansExchange trades loans; Safe smart accounts with TrustedCalls / TrustedSpender
+  modules; only USDC is supported.
+
+
+  Contest README, role trust assumptions and value limits:
+
+  - Guardian is fully trusted.
+
+  - Admin is trusted.
+
+  - Servicer is trusted.
+
+  - Originator is trusted.
+
+  - Portfolio Manager is trusted.
+
+  - Investor Manager is trusted.
+
+  - Calculating Agent is trusted to value the portfolio correctly.
+
+  - The Investor is identified by loan-NFT ownership which can potentially be untrusted
+
+  - Borrower, Investor and Servicer are trusted within their individual loan. However, if they can hurt other loans/users,
+  this can be considered valid issue (if qualifies for Medium or Higher severity definitions).
+
+
+
+  **Limitations on values set by roles**
+
+
+  Because the value-setting functions below are reachable only by trusted roles, they intentionally do **not** enforce
+  economic upper bounds. Specifically:
+
+
+  - **Loan accounting amounts (Servicer/Admin):** `accrue`, `chargeMiscFee`, `applyWaterfall`, and `createLedgerEntries` accept
+  amounts that are computed off-chain, the servicer is trusted to submit correct figures.
+
+  - **NAV valuation factors (Calculating Agent / Guardian):** `setDiscountFactor` and `setPortfolioFactor` set the
+  multipliers used to value the portfolio. Discount factors and the portfolio factor sit under fixed/Guardian-configured
+  caps, but within those caps the Calculating Agent is trusted to choose values that are correct (including haircuts).
+  Realistically portfolio factor will be ≤ 1.
+
+  - **NAV freshness / timing windows (Admin/Guardian):** `setMaxNavAge` and `setMaxNavComputationTime` accept any
+  positive value; there is no upper bound preventing an unreasonably long staleness or computation window. In practice,
+  maxNavAge and maxNavComputationTime will be set to ~4h/10h and ~30 mins / 1h respectively.
+
+  - **Exchange / offer limits (Admin/Guardian):** `setMaxLoansPerOffer` accepts any positive value with no upper
+  bound. Realistically this will be set to ~100-200.
+
+  - **Allowances (Safe owner / Guardian):** `setAllowance` on the trusted-spender module accepts an arbitrary amount
+  up to its type maximum; there is no economic cap.
+
+  - **Array-length inputs (trusted roles):** Functions that take arrays — NAV loan-set updates (`addLoansToNav` / `removeLoansFromNav`),
+  smart-account configuration arrays (owners, delegates, currencies, NFT collections, trusted recipients), and trusted-call
+  batch registration — do **not** impose a maximum array length. Any resulting gas/DoS exposure requires a trusted
+  role to supply an oversized array and is therefore out of scope.
+
+
+  Any value or array-length input reachable by an **untrusted** party (Borrower, Investor, or an arbitrary caller)
+  that is not adequately bounded **is in scope**.
+
+  ___
+
+
+  The team is especially interested in:
+
+  1. Funds loss: stolen or being stuck
+
+  2. Unintended or unfair fund distribution
+
+  3. Bypassing intended permissions and role based access control
+
+  4. Loans NFT being stuck
+
+  5. Going into a state that is unrecoverable (bricking)
+
+  6. Accounting issues in Loans ledger or Vault
+
+
+  SECURITY.md trust assumptions:
+
+  These roles are trusted by design. A compromised holder is out of scope for the threat model.
+
+
+  - **T-1 — Admin (Safe multisig)** has the broadest blast radius. Admin can pause, rescue (2), write to any operator''s
+  address book via `*OnBehalfOf` (14), remove delegates and trusted calls, act as the i==0 caller in `_requireBatchCaller`,
+  and stand in for any role gated by `_requireCallerOrAdmin` — including pulling standing investor/borrower `currency`
+  allowances via `fund` / `receiveBorrowerPayment` (21).
+
+  - **T-2 — Originators, servicers, investors** are each responsible for their own self-curated address books (14).
+  The protocol assumes operator hygiene; admin/guardian retain an override path via `*OnBehalfOf` for correction
+  or recovery.
+
+  - **T-3 — Calculating agent and NAV batch submitter** are trusted to supply correct discount and portfolio factors
+  (relates to 16) **and** to run `updateNav` batches honestly. The batch submitter chooses batch composition (which
+  loans land in which batch) and finalize timing; combined with 16, factors can change mid-cycle so batch 1 and
+  batch 2 of the same cycle may be computed under different factors. The protocol assumes the calculating agent
+  and submitter are operationally aligned and not biasing NAV via composition / timing / mid-cycle factor changes.
+
+  - **T-4 — Servicer** is trusted to compute interest/fees correctly off-chain (3), to supply truthful timestamps
+  (6), and to use `createLedgerEntries` only for legitimate accounting.
+
+  - **T-5 — Guardian (timelock)** is trusted to act on emergencies in good faith and not subvert pause/role topology
+  or operational-currency custody (2).
+
+  - **T-6 — Currency** is assumed to be a standard ERC-20 (USDC). No fee-on-transfer, no rebasing, 6 decimals as
+  assumed by the ledger, no transfer hooks.
+
+  - **T-7 — Safe (Gnosis Safe v1.4)** execution semantics, module model, and storage layout are assumed unchanged.
+
+  - **T-8 — `loansNFT` reference stability** during a NAV cycle: the `_navOwnershipNonce` mitigation requires that
+  `PortfolioVault.loansNFT` not rotate mid-cycle (enforced by `_requireIdleNav` on `setLoans`).
+
+  - **T-9 — `PORTFOLIO_MANAGER`** directs the vault''s USDC into specific loans via [`PortfolioVault.acceptSaleOffer`
+  / `makeSaleOffer`](contracts/PortfolioVault.sol). There is no on-chain price oracle for loan fair value — the
+  role is trusted not to collude with originators or counterparties to overpay for low-quality loans, and not to
+  dump vault inventory at unfavorable prices.
+
+  - **T-10 — Hot signers behind `TrustedCalls` and `TrustedSpender`** are the single largest operational attack
+  surface. Each onboarded Safe runs day-to-day operations through delegates (single-key hot wallets) on these modules;
+  a delegate can execute any whitelisted selector and move tokens to any pre-approved recipient up to the per-recipient
+  allowance, with no Safe-multisig signoff. Combined with 12 (default per-recipient allowance is `type(uint208).max`)
+  and 13 (each Safe approves TrustedSpender at `type(uint256).max`), the on-chain blast radius of a single hot-key
+  compromise is "drain every onboarded Safe of every configured currency to any pre-approved recipient." The system
+  therefore assumes — entirely off-chain — that hot keys live in HSM/KMS with rate limits, that the selector whitelist
+  excludes foot-guns (rescue, role grants, etc.), that the pre-approved recipient set is small and operationally
+  meaningful, and that monitoring + guardian/admin `removeDelegate` (15) can react faster than a determined attacker
+  exhausts the allowance.
+
+
+  ---
+
+
+  Known issues from SECURITY.md (do NOT report these; they are acknowledged):
+
+  - 1 — Operator-set `setApprovalForAll` enables lock-and-drain on loan NFTs
+
+  - 2 — `Rescuable.rescueERC20Tokens` can drain the operational currency, breaking core accounting invariants
+
+  - 3 — Off-chain interest/fee math consumed without on-chain re-derivation
+
+  - 4 — Originator is trusted to register only non-malicious counterparties
+
+  - 5 — Servicer has broad discretion over ledger state, loan data, and waterfall allocation
+
+  - 6 — Caller-supplied `timestamp` is written to ledger state (by design)
+
+  - 7 — Zero-NAV bootstrap deadlocks the first deposit cycle
+
+  - 8 — `sharePrice` denominator includes `DEAD_SHARES`
+
+  - 9 — `applyPortfolioAdjustment` × `portfolioFactor` can amplify NAV
+
+  - 10 — ERC-7540 claim price is set at approval, not request (no time-weighted blending)
+
+  - 11 — Asymmetric `addTrustedCall` / `removeTrustedCall` access
+
+  - 12 — TrustedSpender per-recipient allowances default to `type(uint208).max`
+
+  - 13 — Onboarding issues unlimited ERC-20 approvals to TrustedSpender
+
+  - 14 — `LoansAuth` address books are permissionless per caller, with admin override
+
+  - 15 — Asymmetric `addDelegate` / `removeDelegate` on Safe modules
+
+  - 16 — `setDiscountFactor` / `setPortfolioFactor` are not idle-NAV gated
+
+  - 17 — `VaultShareToken._update` requires both sides hold `SHAREHOLDER_ROLE`
+
+  - 18 — Originator''s `disburse` privilege survives revocation between create and disburse
+
+  - 19 — No protocol-wide pause
+
+  - 20 — Loan NFTs can land at any address regardless of ERC-721 awareness
+
+  - 21 — Admin can pull from standing user `currency` allowances on behalf of any role
+
+  - 22 — `LoansNFT.setBaseURI` is ADMIN-only with no timelock
+
+  - 23 — `LoansNFT.getApproved` returns the unlocker for locked tokens
+
+  - 24 — `LoansNFT._update` clears the unlocker on every transfer
+
+  - 25 — `PortfolioVault.acceptSaleOffer` leaves residual `forceApprove` after partial fill
+
+  - 26 — Several state-changing functions remain callable on Cancelled / Closed loans
+
+  - 27 — `LoansExchange.forceCancelOffer` lacks `whenNotPaused`
+
+  - 28 — `setMaxPortfolioFactor` silently clamps current factor down
+
+  - 29 — `setLoansNFT` does not check the reverse pointer
+
+  - 30 — `PortfolioVault.setLoans` is rotatable; `Loans.loansNFT` is one-shot
+
+  - 31 — Revoking `SHAREHOLDER_ROLE` freezes a controller''s pending and claimable ERC-7540 requests'
