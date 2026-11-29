@@ -64,10 +64,10 @@ a { color: var(--accent) }
   <h1>Find the bugs before your auditors do, and get a test that proves each one.</h1>
   <p class="lede">An AI-assisted review of your contracts, finished by hand. Every bug I report comes with a Foundry test that passes on your code today, proving the bug, and fails once the fix is in. No proof, no report.</p>
   <div class="run" role="img" aria-label="Example test output: the proof test passes on the vulnerable code and fails after the fix">$ forge test --match-path test/bughunter/c00.t.sol
-<span class="p">[PASS]</span> test_poc_withdrawCarryAlwaysUnderflows()   <span class="d">// bug reproduced</span>
+<span class="p">[PASS]</span> test_poc_uncollectedMiscFeeDrainsOriginatorFee()   <span class="d">// bug reproduced</span>
 
 $ git apply fix.patch &amp;&amp; forge test --match-path test/bughunter/c00.t.sol
-<span class="f">[FAIL]</span> test_poc_withdrawCarryAlwaysUnderflows()   <span class="d">// fix verified</span></div>
+<span class="f">[FAIL]</span> test_poc_uncollectedMiscFeeDrainsOriginatorFee()   <span class="d">// fix verified</span></div>
 </header>
 
 <section aria-labelledby="track">
@@ -111,21 +111,23 @@ $ git apply fix.patch &amp;&amp; forge test --match-path test/bughunter/c00.t.so
 <section aria-labelledby="sample">
   <div class="eyebrow">Sample finding</div>
   <h2 id="sample">What a finding looks like</h2>
-  <p class="note">Reproduced on the public Canto asD contest (Code4rena, November 2023), where this bug was a confirmed High. It is one of the bugs the AI could not recite from memory. Shortened from the full report.</p>
+  <p class="note">From an independent re-run on the public code of Tare's Sherlock contest (July 2026), which is newer than the AI's training data, so it could not have been remembered. Found blind, proven with a test, and the team fixed the same root cause after the contest. Shortened from the full report.</p>
   <article class="finding">
-    <span class="sev">High · Integration</span>
-    <h3>The exchange rate is scaled for the wrong decimals, so the owner's interest is locked forever</h3>
-    <div class="src">asD.sol · withdrawCarry() · L72–L90</div>
-    <p><strong>Root cause.</strong> The contract divides the cNOTE exchange rate by 1e28, the scale for a Compound cToken with 8 decimals. On Canto, cNOTE has 18 decimals, so the rate is scaled by 1e18. The NOTE backing is understated by a factor of 10 billion and the subtraction of the asD supply underflows.</p>
-    <p><strong>Impact.</strong> withdrawCarry reverts whenever any asD exists, so the creator can never withdraw the interest the protocol is built to pay them. It happens in normal use, with no attacker, and the contract has no other way out.</p>
-    <pre class="code"><span class="c">// asD.sol, withdrawCarry()</span>
-uint256 maximumWithdrawable =
-    (cNote.balanceOf(address(this)) * exchangeRate)
-    / 1e28 - totalSupply();   <span class="c">// underflows: rate is 1e18-scaled</span></pre>
-    <pre class="code"><span class="c">// fix</span>
-<span class="del">-            1e28 -</span>
-<span class="add">+            1e18 -</span></pre>
-    <p class="note">The test passes on the audited commit and fails once the fix is applied.</p>
+    <span class="sev">Medium · Accounting</span>
+    <h3>A late fee can be paid out before the borrower pays it, using cash owed to others</h3>
+    <div class="src">Loans.sol · chargeMiscFee() + servicerWithdraw()</div>
+    <p><strong>Root cause.</strong> chargeMiscFee makes the whole fee payable to the servicer the moment it is charged. servicerWithdraw then pays it out of the loan's cash, checking only that enough cash exists. Servicing fees wait for the borrower's payment to be collected; misc fees don't.</p>
+    <p><strong>Impact.</strong> On a 10,000 USDC loan with a 200 USDC origination fee, a legitimate 50 USDC late fee is paid to the servicer out of the originator's withheld fee. The originator's withdrawal then reverts, and investors' principal can be locked the same way until the borrower pays, which may never happen on a defaulted loan.</p>
+    <pre class="code"><span class="c">// test: charge a late fee the borrower has not paid, then withdraw</span>
+loans.chargeMiscFee(loanId, 50e6, ...);
+loans.servicerWithdraw(ids, ...);        <span class="c">// servicer gets 50 USDC</span>
+
+vm.expectRevert(ILoans.InsufficientCashBalance.selector);
+loans.originatorWithdraw(ids, ...);      <span class="c">// originator's fee is gone</span></pre>
+    <pre class="code"><span class="c">// fix: only fees actually collected are withdrawable</span>
+<span class="add">+ int128 collected = _getNetPayable(loanId, ACC_BORROWER_MISC_FEE_PAID, ACC_SERVICER_MISC_FEE_PAID);</span>
+<span class="add">+ if (collected &lt; miscFee) miscFee = collected;</span></pre>
+    <p class="note">The test passes on the contest commit and fails once the fix is applied, re-checked in a clean copy of the code.</p>
   </article>
 </section>
 

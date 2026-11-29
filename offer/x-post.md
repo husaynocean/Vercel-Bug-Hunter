@@ -34,13 +34,11 @@ The pipeline:
 5. Report only what the test proves
 
 ## 5/
-A real one it caught that it couldn't have memorised, Canto asD:
+Then the real test: a contest from July 2026, newer than the AI's training data.
 
-(balance * rate) / 1e28 - totalSupply()
+It found, blind, that a late fee could be paid out before the borrower paid it, using cash owed to investors.
 
-cNOTE has 18 decimals, not 8. The math always underflows, so the owner's interest is locked forever.
-
-The fix: 1e28 → 1e18
+Proven with a test. The team had fixed the same bug.
 
 ## 6/
 Bugs it couldn't recite, found + proven:
