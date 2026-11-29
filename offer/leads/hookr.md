@@ -62,3 +62,13 @@ launcher, revenue tokens, vesting, pay-later and more.
 
 **If you can't find a private channel on hookr.fun:** skip Hookr for now and
 go to the next lead. Don't pitch in GitHub issues; they're public.
+
+## Outcome (29 Nov): declined
+
+Reply on their Discord: "We're not taking on an outside review right now, so
+we'll pass on the offer." They asked for any real issue to be reported
+privately via hookr.fun/security, and not in the server. No issue was found,
+so there's nothing to report. Closed.
+
+Lesson: don't post pitches that name a possible weak spot in a public channel.
+Use DMs or email.
