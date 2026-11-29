@@ -371,11 +371,9 @@ was read only after the proof step.
   contest: fees now sit in `ACC_UNALLOCATED_BORROWER_MISC_FEE_PAYABLE` until the
   waterfall collects them. Write-up:
   [`benchmarks/samples/tare-c00-misc-fee-before-collection.md`](benchmarks/samples/tare-c00-misc-fee-before-collection.md).
-- **c01, c02, c05, c06: Lows.** Two paused-state view bugs, a `requestRedeem`
-  allowance requirement (possibly intended, per the spec) and a Safe-deployment
-  front-run (griefing only). The `fix-review` branch does not touch them. They
-  are not published here; report them privately to the team first, as their
-  `SECURITY.md` asks.
+- **Four Lows (c01, c02, c05, c06).** The `fix-review` branch does not touch
+  them. Details are withheld until they have been reported privately to the
+  team.
 
 Cost: about 1.1M tokens of Claude plan usage (review about 0.85M, proofs about
 0.28M). One interruption by the 5-hour usage limit, which the agents resumed
