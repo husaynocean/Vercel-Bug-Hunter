@@ -452,6 +452,13 @@ Cost: about 1.1M tokens of Claude plan usage (review about 0.85M, proofs about
 0.28M). One interruption by the 5-hour usage limit, which the agents resumed
 from.
 
+## Web-app review mode (beyond Solidity)
+
+The same scope-lock -> review -> prove engine also reviews web application code
+(any stack). Checklist: `bughunter/web/prompts.py`; web Semgrep leads:
+`rules/semgrep/web-checklist.yaml`. Proof happens on a LOCAL copy of the app,
+never against a live or third-party system. See [docs/web-mode.md](docs/web-mode.md).
+
 ## Adding a contest
 
 1. Copy `contests/c4-2024-03-pooltogether.yaml`. Set `repo`, the full 40-char

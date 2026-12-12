@@ -1,0 +1,59 @@
+# High-signal web rules for the review queue. Deliberately conservative: a hit
+# is a lead for the LLM review, never a reported finding on its own. Never add
+# rules derived from a specific bounty target's known issues.
+rules:
+  - id: react-dangerous-html-variable
+    languages: [typescript, javascript, tsx]
+    severity: WARNING
+    message: dangerouslySetInnerHTML with a non-literal value may be XSS; check the value is sanitized/escaped.
+    patterns:
+      - pattern: 'dangerouslySetInnerHTML={{ __html: $X }}'
+      - metavariable-pattern:
+          metavariable: $X
+          patterns:
+            - pattern-not: '"..."'
+    metadata: { category: injection }
+
+  - id: cors-reflect-origin-with-credentials
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Reflecting the request Origin while allowing credentials lets any site make authenticated cross-origin requests.
+    patterns:
+      - pattern: '$RES.headers.set("Access-Control-Allow-Origin", $ORIGIN)'
+      - metavariable-pattern:
+          metavariable: $ORIGIN
+          patterns:
+            - pattern-not: '"*"'
+            - pattern-not: '"..."'
+    metadata: { category: config-and-transport }
+
+  - id: insecure-random-for-token
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Math.random() is not cryptographically secure; do not use it for tokens, ids or secrets.
+    pattern: 'Math.random()'
+    metadata: { category: crypto-and-tokens }
+
+  - id: sql-template-concat
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: SQL built by template/string interpolation with a variable may be injectable; use parameterised queries.
+    patterns:
+      - pattern: '$DB.query(`...${$X}...`)'
+    metadata: { category: injection }
+
+  - id: server-secret-in-public-env
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: A secret-looking value read from a NEXT_PUBLIC_/VITE_/PUBLIC_ env var is shipped to the browser.
+    patterns:
+      - pattern-regex: 'process\.env\.(NEXT_PUBLIC_|VITE_|PUBLIC_)[A-Z_]*(SECRET|SERVICE_ROLE|PRIVATE|PASSWORD|API_KEY)[A-Z_]*'
+    metadata: { category: secrets-and-exposure }
+
+  - id: node-fetch-request-url
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Server-side fetch of a request-controlled URL may be SSRF; validate/allowlist the host.
+    patterns:
+      - pattern: 'fetch($REQ.$Q)'
+    metadata: { category: injection }
